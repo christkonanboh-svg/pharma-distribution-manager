@@ -1,7 +1,9 @@
 # Pharma Distribution Manager — DPCI
 
 Interface web de gestion de la distribution pharmaceutique (projet **DPCI — Atelier GL 19**).
-Application monopage React qui couvre l'ensemble du cycle métier : commandes clients, préparation des commandes en FEFO, livraisons, retours, stock par lot, réception, inventaires, traçabilité, rappels de lots, référentiels, administration et espace client.
+Le dépôt regroupe l'interface **React** (à la racine) et l'API **Django REST Framework** (`backend/`).
+
+L'application couvre l'ensemble du cycle métier : commandes clients, préparation des commandes en FEFO, livraisons, retours, stock par lot, réception, inventaires, traçabilité, rappels de lots, référentiels, administration et espace client.
 
 > **Démo autonome.** Un faux serveur ([MSW](https://mswjs.io)) répond aux appels avec des données de démonstration. Aucun backend, aucune base de données et aucune variable d'environnement ne sont nécessaires.
 
@@ -37,6 +39,26 @@ Ouvrir <http://localhost:5173>.
 | `npm run typecheck` | Vérification TypeScript seule |
 | `npm test` | Tests unitaires (Vitest) |
 
+## Backend
+
+Le backend Django REST Framework + PostgreSQL se trouve dans [`backend/`](backend/README.md) : authentification par jeton, référentiels, stock et FEFO, commandes, livraisons et retours, qualité, traçabilité, tableaux de bord et rapports.
+
+```bash
+cd backend
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env      # renseigner les paramètres PostgreSQL
+python manage.py migrate
+python manage.py runserver 8001
+```
+
+- Santé de l'API : <http://127.0.0.1:8001/api/health/>
+- Administration : <http://127.0.0.1:8001/admin/>
+- Détail des routes et des règles métier : [`backend/README.md`](backend/README.md)
+
+Le frontend continue de fonctionner sur son faux serveur MSW tant que l'intégration avec cette API n'est pas activée (voir `src/main.tsx`).
+
 ## Comptes de démonstration
 
 Mot de passe commun : **`demo1234`**. Un clic sur un compte dans la page de connexion remplit le formulaire.
@@ -71,7 +93,8 @@ Les accès dépendent du rôle : la matrice des droits est centralisée dans `sr
 │   ├── mocks/         Faux serveur et données de démonstration
 │   └── styles/        Jetons de design et styles globaux
 ├── tests/             Tests unitaires
-└── docs/              Cahier des charges et diagrammes UML
+├── docs/              Cahier des charges et diagrammes UML
+└── backend/           API Django REST Framework + PostgreSQL
 ```
 
 ## Documentation
