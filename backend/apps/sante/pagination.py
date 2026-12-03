@@ -1,7 +1,7 @@
-from rest_framework.pagination import PageNumberPagination
+from apps.common.pagination import PaginationStandard
 
 
-class PaginationReferentiel(PageNumberPagination):
-    page_size = 20
-    page_size_query_param = "page_size"
-    max_page_size = 100
+class PaginationReferentiel(PaginationStandard):
+    """Pagination des référentiels (produits, fournisseurs, clients)."""
+
+    pass

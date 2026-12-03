@@ -22,6 +22,9 @@ class Commande(models.Model):
     def liberer_reservations(self):
         for ligne in self.lignes.all():
             ligne.reservations.filter(active=True).update(active=False)
+            if ligne.quantite_reservee:
+                ligne.quantite_reservee = 0
+                ligne.save(update_fields=["quantite_reservee"])
         self.statut = self.Statut.ANNULEE
         self.save(update_fields=["statut"])
 

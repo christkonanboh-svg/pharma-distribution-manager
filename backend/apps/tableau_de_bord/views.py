@@ -19,6 +19,8 @@ from apps.qualite.views import AlerteViewSet
 def tableau_de_bord(request):
     if request.user.role=="CLIENT": return Response({"detail":"Tableau de bord interne."},status=403)
     today=timezone.localdate(); qs=Commande.objects.all()
+    # Un livreur ne voit que les commandes de ses propres tournées.
+    if request.user.role=="LIVREUR": qs=qs.filter(livraisons__livreur=request.user).distinct()
     commandes=list(qs.select_related("client","cree_par","preparateur").prefetch_related("lignes__produit").order_by("-date_commande")[:8])
     lots=list(Lot.objects.filter(statut="DISPONIBLE",date_peremption__gte=today,date_peremption__lte=today+timedelta(days=90)).select_related("produit","fournisseur").order_by("date_peremption")[:8])
     deliveries=Livraison.objects.filter(livreur=request.user) if request.user.role=="LIVREUR" else Livraison.objects.filter(statut__in=["EN_ATTENTE","EN_COURS"])

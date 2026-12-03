@@ -2,8 +2,9 @@ from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
 
+from apps.commandes.models import Commande, LigneCommande
 from apps.utilisateurs.models import Utilisateur
-from .models import Fournisseur, Produit
+from .models import Client, Fournisseur, Produit
 
 
 class ReferentielsApiTests(APITestCase):
@@ -79,3 +80,44 @@ class ReferentielsApiTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
         response = self.client.get("/api/produits")
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class PortailClientApiTests(APITestCase):
+    """Le portail client liste les commandes de la fiche liée au compte."""
+
+    def setUp(self):
+        self.fiche = Client.objects.create(
+            code="CLI-0001", nom="Pharmacie Test", type=Client.Type.PHARMACIE,
+            adresse="Abidjan", telephone="+225 07 00 00 00 00", email="client@example.test",
+        )
+        self.utilisateur = Utilisateur.objects.create_user(
+            identifiant="client.portail", password="TestPassword!2026", nom="Client Portail",
+            email="client.portail@example.test", role=Utilisateur.Role.CLIENT,
+            client_id=self.fiche.id,
+        )
+        token = Token.objects.create(user=self.utilisateur)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+        self.produit = Produit.objects.create(
+            code="PAR-1000", designation="Paracétamol 500 mg", forme="Comprimé",
+            categorie="Antalgique", prix_unitaire=1500, seuil_stock_minimal=10,
+        )
+        self.commande = Commande.objects.create(
+            numero="CMD-TEST-0001", client=self.fiche, cree_par=self.utilisateur,
+            statut=Commande.Statut.BROUILLON, montant_total=1500,
+        )
+        LigneCommande.objects.create(
+            commande=self.commande, produit=self.produit, quantite_demandee=1,
+            prix_unitaire=1500,
+        )
+
+    def test_liste_des_commandes_du_client(self):
+        response = self.client.get("/api/client/commandes")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["numero"], "CMD-TEST-0001")
+
+    def test_detail_dune_commande_du_client(self):
+        response = self.client.get(f"/api/client/commandes/{self.commande.id}")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["commande"]["numero"], "CMD-TEST-0001")
+        self.assertIsNone(response.data["livraison"])

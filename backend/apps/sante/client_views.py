@@ -2,7 +2,8 @@ from rest_framework.decorators import api_view,permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied,ValidationError
-from rest_framework.pagination import PageNumberPagination
+from django.db.models import Q
+from apps.common.pagination import PaginationStandard
 from .models import Client,Produit
 from .serializers import ClientSerializer
 from apps.commandes.models import Commande
@@ -24,20 +25,19 @@ def espace_moi(request):
 @permission_classes([IsAuthenticated])
 def catalogue(request):
     if request.user.role!="CLIENT": raise PermissionDenied()
-    qs=Produit.objects.filter(actif=True).order_by("designation"); search=request.query_params.get("search")
-    if search: qs=qs.filter(designation__icontains=search) | qs.filter(code__icontains=search)
+    qs=Produit.objects.filter(actif=True).order_by("designation"); search=request.query_params.get("search"); categorie=request.query_params.get("categorie")
+    if search: qs=qs.filter(Q(designation__icontains=search) | Q(code__icontains=search))
+    if categorie: qs=qs.filter(categorie__iexact=categorie)
     data=[{"id":str(p.id),"code":p.code,"designation":p.designation,"forme":p.forme,"dosage":p.dosage,"categorie":p.categorie,"prix_unitaire":p.prix_unitaire,"disponibilite":etat_stock(p)} for p in qs]
-    paginator=PageNumberPagination(); paginator.page_size=20; page=paginator.paginate_queryset(data,request); return paginator.get_paginated_response(page)
+    paginator=PaginationStandard(); page=paginator.paginate_queryset(data,request); return paginator.get_paginated_response(page)
 @api_view(["GET","POST"])
 @permission_classes([IsAuthenticated])
 def commandes_client(request):
     c=client_lie(request.user)
     if request.method=="GET":
         qs=Commande.objects.filter(client=c).select_related("client","cree_par","preparateur").prefetch_related("lignes__produit")
-        paginator=PageNumberPagination(); paginator.page_size=20; page=paginator.paginate_queryset(qs,request); return paginator.get_paginated_response(CommandeSerializer(page,many=True).data)
+        paginator=PaginationStandard(); page=paginator.paginate_queryset(qs,request); return paginator.get_paginated_response(CommandeSerializer(page,many=True).data)
     data={"client":str(c.id),"remarques":request.data.get("remarques",""),"lignes":request.data.get("lignes",[])}
-    from rest_framework.test import APIRequestFactory
-    from apps.commandes.serializers import CommandeSerializer
     s=CommandeSerializer(data=data,context={"request":request}); s.is_valid(raise_exception=True); obj=s.save(); return Response(CommandeSerializer(obj).data,status=201)
 @api_view(["GET","POST"])
 @permission_classes([IsAuthenticated])

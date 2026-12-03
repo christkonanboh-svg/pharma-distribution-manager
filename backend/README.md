@@ -1,6 +1,6 @@
 # Backend DPCI — Django REST Framework + PostgreSQL
 
-Backend REST du projet DPCI, construit pour respecter le cahier des charges et les contrats TypeScript du frontend React fourni. Le frontend n'est pas inclus et n'a pas été modifié. Le faux serveur MSW du frontend doit rester activé jusqu'à validation complète et accord explicite pour l'intégration.
+Backend REST du projet DPCI, construit pour respecter le cahier des charges et les contrats TypeScript du frontend React du même dépôt. Le frontend est intégré : il appelle cette API via le proxy Vite `/api` (voir le [README racine](../README.md)). Le faux serveur MSW reste disponible en option (`VITE_MSW=true`) pour une démonstration sans base de données.
 
 ## Périmètre implémenté
 
@@ -35,20 +35,19 @@ Backend REST du projet DPCI, construit pour respecter le cahier des charges et l
 
 Pour relier un compte `CLIENT` à sa fiche client, renseigner `client_id` dans l'administration Django (UUID de la fiche client). Un compte client sans fiche liée ne peut pas utiliser le portail client.
 
-## Installation / mise à niveau Windows PowerShell
-
-Conserver le dossier `.venv`, le fichier `.env` et la base PostgreSQL déjà créée. Remplacer les fichiers du projet par ceux de cette archive, sans écraser `.env`.
+## Installation locale (Windows PowerShell)
 
 ```powershell
-.venv\Scripts\activate
+py -m venv .venv
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python manage.py check
-python manage.py makemigrations
+copy .env.example .env      # adapter PostgreSQL (base, utilisateur, port)
 python manage.py migrate
+python manage.py seed_demo  # jeu de données de démonstration (idempotent)
 python manage.py check
 ```
 
-Le fichier `.env` local doit conserver les paramètres de votre PostgreSQL. Exemple pour l'installation locale utilisée dans ce projet :
+Le fichier `.env` local doit contenir les paramètres de votre PostgreSQL. Exemple pour l'installation locale utilisée dans ce projet :
 
 ```dotenv
 DJANGO_SECRET_KEY=une-cle-locale-longue-et-aleatoire
@@ -62,7 +61,7 @@ DB_PORT=5433
 CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 ```
 
-Ne jamais publier le fichier `.env`. Le compte superutilisateur déjà créé et les données PostgreSQL sont conservés. Ne pas recréer la base.
+Ne jamais publier le fichier `.env` (il est ignoré par Git). La base et les comptes de démonstration sont créés par `migrate` puis `seed_demo`.
 
 Démarrage :
 
@@ -73,9 +72,27 @@ python manage.py runserver 8001
 Administration : `http://127.0.0.1:8001/admin/`
 Santé API : `http://127.0.0.1:8001/api/health/`
 
+## Jeu de données de démonstration
+
+```powershell
+python manage.py seed_demo
+```
+
+La commande est **idempotente** : elle peut être rejouée sans dupliquer les données. Elle crée ou met à jour :
+
+- 8 comptes (mot de passe `demo1234`) : `admin`, `a.konan`, `p.koffi`, `m.diabate`, `a.yao`, `s.traore`, `pharmacie.plateau`, `chu.treichville` ;
+- 8 produits, 4 fournisseurs, 5 clients (dont deux comptes client liés à leur fiche) ;
+- 12 lots (dont un périmé et un en quarantaine), leurs mouvements d'entrée et un rappel de lot ;
+- 10 commandes couvrant tous les statuts, avec réservations, prélèvements et livraisons ;
+- une tournée affectée au livreur.
+
 ## Contrats API
 
-Toutes les routes métier sont sous `/api`, sans slash terminal. Authentification : `Authorization: Token <jeton>`. Les listes utilisent la pagination DRF `{count,next,previous,results}`. Les UUID sont des chaînes et les champs JSON sont en `snake_case`.
+Toutes les routes métier sont sous `/api`, sans slash terminal. Authentification : `Authorization: Token <jeton>`. Les listes utilisent la pagination `{count,next,previous,results}`. Les UUID sont des chaînes et les champs JSON sont en `snake_case`.
+
+**Pagination** : `page` (défaut `1`) et `page_size` (défaut `200`, maximum `1000`). La taille par défaut élevée évite d'imposer une UI de pagination au frontend ; les écrans qui en ont besoin demandent une taille explicite (`/lots?page_size=6`).
+
+**Filtres principaux** : `search` sur les référentiels, `categorie` sur les produits, `type` sur les clients (`PHARMACIE`, `STRUCTURE_SANTE`), `statut` multi-valeurs sur les commandes (`?statut=VALIDEE,EN_PREPARATION`), `statut`/`produit` sur les lots.
 
 | Domaine | Routes principales |
 |---|---|
@@ -91,18 +108,38 @@ Toutes les routes métier sont sous `/api`, sans slash terminal. Authentificatio
 | Client | `/client/moi`, `/client/catalogue`, `/client/commandes`, `/client/commandes/{id}`, `/client/commandes/{id}/annuler` |
 | Pilotage | `/tableau-de-bord`, `/rapports/ventes`, `/rapports/pertes` |
 
-## Tests automatisés
+## Permissions (contrôlées côté serveur)
 
-Après génération et application des migrations, exécuter :
+La matrice de référence est `src/domain/permissions.ts` du frontend ; l'API applique les mêmes règles :
+
+| Action | Rôles autorisés |
+|---|---|
+| Produits (écriture) | `ADMINISTRATEUR`, `MAGASINIER`, `PHARMACIEN` |
+| Fournisseurs (écriture) | `ADMINISTRATEUR`, `MAGASINIER`, `PHARMACIEN` |
+| Clients (écriture) | `ADMINISTRATEUR`, `RESPONSABLE_COMMERCIAL` |
+| Valider une commande | `RESPONSABLE_COMMERCIAL`, `PHARMACIEN` |
+| Préparer / confirmer la préparation | `MAGASINIER`, `PHARMACIEN` |
+| Expédier | `ADMINISTRATEUR`, `MAGASINIER` |
+| Réception / inventaire / changement de statut de lot | `MAGASINIER`, `PHARMACIEN` |
+| Confirmer une livraison | `ADMINISTRATEUR`, `LIVREUR` |
+| Retourner une livraison | `ADMINISTRATEUR`, `LIVREUR` |
+| Traiter une alerte | `ADMINISTRATEUR`, `RESPONSABLE_COMMERCIAL`, `MAGASINIER`, `PHARMACIEN` |
+| Créer un rappel | `PHARMACIEN` |
+| Notifier un client d'un rappel | `ADMINISTRATEUR`, `PHARMACIEN` |
+
+Un `LIVREUR` ne voit que ses propres livraisons et les commandes de ses tournées (`/livraisons`, `/tableau-de-bord`). Le portail `/client/*` est réservé aux comptes `CLIENT` liés à une fiche active.
+
+## Tests automatisés
 
 ```powershell
 python manage.py test
+python manage.py makemigrations --check   # doit répondre « No changes detected »
 ```
 
-Les tests présents couvrent l'authentification, les référentiels, les permissions, les règles FEFO, les lots périmés, les lots en quarantaine et le cycle de réservation de commande. La recette fonctionnelle complète (parcours navigateur, intégration du frontend et jeux de données) reste à effectuer dans l'environnement local après cette étape.
+Les 16 tests couvrent l'authentification, les référentiels, les permissions, les règles FEFO, les lots périmés, les lots en quarantaine, le cycle de réservation de commande et le portail client.
 
 ## Notes de livraison
 
-- Cette archive contient le code source complet du backend et les tests ; elle ne contient pas de données réelles ni de secrets.
-- Les nouvelles migrations des modules ajoutés sont générées localement par `python manage.py makemigrations`, puis appliquées par `python manage.py migrate`.
-- Le développement et la compilation syntaxique ont été vérifiés. Les tests Django/PostgreSQL doivent être exécutés dans l'environnement Windows du projet avant de considérer la recette comme validée.
+- Le dépôt ne contient ni données réelles, ni secrets, ni base locale : `.env`, `.venv`, `__pycache__` et les fichiers SQLite sont ignorés.
+- Les migrations des modules sont versionnées dans `apps/*/migrations/`. En cas de nouveau modèle, générer puis committer la migration (`python manage.py makemigrations`).
+- Le backend et le frontend ont été vérifiés ensemble : `manage.py test`, `npm run typecheck`, `npm test`, `npm run build` et un smoke test des principales routes API.

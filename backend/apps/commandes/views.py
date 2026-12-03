@@ -18,7 +18,9 @@ class CommandeViewSet(viewsets.ModelViewSet):
     search_fields=["numero","client__nom"]; ordering_fields=["date_commande","numero","montant_total"]
     def get_queryset(self):
         qs=super().get_queryset(); s=self.request.query_params.get("statut"); c=self.request.query_params.get("client")
-        if s: qs=qs.filter(statut=s)
+        if s:
+            statuts=[x.strip() for x in s.split(",") if x.strip()]
+            if statuts: qs=qs.filter(statut__in=statuts)
         if c: qs=qs.filter(client_id=c)
         if self.request.user.role=="LIVREUR": qs=qs.filter(livraisons__livreur=self.request.user).distinct()
         if self.request.user.role=="CLIENT": qs=qs.filter(client_id=self.request.user.client_id)
@@ -32,7 +34,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
         serializer.save()
     @action(detail=True,methods=["post"])
     def valider(self,request,pk=None):
-        if request.user.role not in ("ADMINISTRATEUR","RESPONSABLE_COMMERCIAL"): raise PermissionDenied()
+        if request.user.role not in ("RESPONSABLE_COMMERCIAL","PHARMACIEN"): raise PermissionDenied()
         with transaction.atomic():
             c=Commande.objects.select_for_update().get(pk=pk)
             if c.statut!="BROUILLON": raise ValidationError("Seule une commande brouillon peut être validée.")
@@ -52,7 +54,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
         return Response(CommandeSerializer(c).data)
     @action(detail=True,methods=["post"])
     def preparer(self,request,pk=None):
-        if request.user.role not in ("ADMINISTRATEUR","MAGASINIER","PHARMACIEN"): raise PermissionDenied()
+        if request.user.role not in ("MAGASINIER","PHARMACIEN"): raise PermissionDenied()
         with transaction.atomic():
             c=Commande.objects.select_for_update().get(pk=pk)
             if c.statut!="VALIDEE": raise ValidationError("La commande doit être validée.")
@@ -73,7 +75,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
         return Response({"commande":str(c.id),"confirme":c.statut in ("PRETE","EXPEDIEE","LIVREE"),"prelevements":pre,"reliquats":rel})
     @action(detail=True,methods=["post"],url_path="confirmer-preparation")
     def confirmer_preparation(self,request,pk=None):
-        if request.user.role not in ("ADMINISTRATEUR","MAGASINIER","PHARMACIEN"): raise PermissionDenied()
+        if request.user.role not in ("MAGASINIER","PHARMACIEN"): raise PermissionDenied()
         with transaction.atomic():
             c=Commande.objects.select_for_update().get(pk=pk)
             if c.statut!="EN_PREPARATION": raise ValidationError("La commande n'est pas en préparation.")
@@ -93,7 +95,7 @@ class CommandeViewSet(viewsets.ModelViewSet):
         return Response(CommandeSerializer(c).data)
     @action(detail=True,methods=["post"])
     def expedier(self,request,pk=None):
-        if request.user.role not in ("ADMINISTRATEUR","RESPONSABLE_COMMERCIAL","MAGASINIER"): raise PermissionDenied()
+        if request.user.role not in ("ADMINISTRATEUR","MAGASINIER"): raise PermissionDenied()
         with transaction.atomic():
             c=Commande.objects.select_for_update().get(pk=pk)
             if c.statut!="PRETE": raise ValidationError("La commande doit être prête.")

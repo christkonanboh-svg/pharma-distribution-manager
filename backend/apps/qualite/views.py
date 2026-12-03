@@ -39,11 +39,11 @@ class AlerteViewSet(viewsets.ViewSet):
         st=request.query_params.get("statut"); typ=request.query_params.get("type")
         if st: rows=[r for r in rows if r["statut"]==st]
         if typ: rows=[r for r in rows if r["type"]==typ]
-        from rest_framework.pagination import PageNumberPagination
-        paginator=PageNumberPagination(); paginator.page_size=20; page=paginator.paginate_queryset(rows,request); return paginator.get_paginated_response(page)
+        from apps.common.pagination import PaginationStandard
+        paginator=PaginationStandard(); page=paginator.paginate_queryset(rows,request); return paginator.get_paginated_response(page)
     @action(detail=False,methods=["post"],url_path="traiter")
     def traiter(self,request):
-        if request.user.role not in ("ADMINISTRATEUR","PHARMACIEN"): raise PermissionDenied()
+        if request.user.role not in ("ADMINISTRATEUR","RESPONSABLE_COMMERCIAL","MAGASINIER","PHARMACIEN"): raise PermissionDenied()
         cle=request.data.get("cle")
         if not cle: raise ValidationError({"cle":"Clé obligatoire."})
         today=timezone.localdate(); parts=cle.split(":",1)
@@ -67,7 +67,7 @@ class RappelViewSet(viewsets.ModelViewSet):
         return super().get_queryset()
     queryset=RappelLot.objects.select_related("lot__produit","declenche_par").prefetch_related("notifications__client","notifications__commande"); serializer_class=RappelSerializer; http_method_names=["get","post","head","options"]
     def create(self,request):
-        if request.user.role not in ("ADMINISTRATEUR","PHARMACIEN"): raise PermissionDenied()
+        if request.user.role!="PHARMACIEN": raise PermissionDenied()
         motif=(request.data.get("motif") or "").strip()
         if not motif: raise ValidationError({"motif":"Motif obligatoire."})
         with transaction.atomic():
@@ -97,7 +97,7 @@ class RappelViewSet(viewsets.ModelViewSet):
         return Response(RappelSerializer(rappel).data)
     @action(detail=True,methods=["post"],url_path=r"clients/(?P<client_id>[^/.]+)/notifier")
     def notifier(self,request,pk=None,client_id=None):
-        if request.user.role not in ("ADMINISTRATEUR","PHARMACIEN","RESPONSABLE_COMMERCIAL"): raise PermissionDenied()
+        if request.user.role not in ("ADMINISTRATEUR","PHARMACIEN"): raise PermissionDenied()
         n=NotificationRappel.objects.filter(rappel_id=pk,client_id=client_id).first()
         if not n: raise ValidationError("Client non concerné par ce rappel.")
         n.statut="NOTIFIE"; n.date_notification=timezone.now(); n.save(update_fields=["statut","date_notification"])

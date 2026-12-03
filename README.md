@@ -5,7 +5,7 @@ Le dépôt regroupe l'interface **React** (à la racine) et l'API **Django REST 
 
 L'application couvre l'ensemble du cycle métier : commandes clients, préparation des commandes en FEFO, livraisons, retours, stock par lot, réception, inventaires, traçabilité, rappels de lots, référentiels, administration et espace client.
 
-> **Démo autonome.** Un faux serveur ([MSW](https://mswjs.io)) répond aux appels avec des données de démonstration. Aucun backend, aucune base de données et aucune variable d'environnement ne sont nécessaires.
+> **Intégration active.** Le frontend parle par défaut à l'API Django (`backend/`) via le proxy Vite `/api`. Le faux serveur [MSW](https://mswjs.io) reste disponible pour une démonstration sans backend avec `VITE_MSW=true`.
 
 ## Stack
 
@@ -15,19 +15,51 @@ L'application couvre l'ensemble du cycle métier : commandes clients, préparati
 | Build | Vite 8 |
 | Routage / données | TanStack Router, TanStack Query |
 | Styles | Tailwind CSS 4, jetons de design maison (clair / sombre) |
-| Faux serveur | MSW 3 |
-| Tests | Vitest |
+| API | Django 5.2, Django REST Framework, PostgreSQL 16 |
+| Faux serveur (optionnel) | MSW 3 |
+| Tests | Vitest, tests Django |
 
 ## Démarrage
 
-Prérequis : **Node.js 20.19+** ou **22.12+** (testé avec Node 24).
+Prérequis : **Node.js 20.19+** ou **22.12+**, **Python 3.12+** et **PostgreSQL 16**.
+
+### 1. API Django
+
+```powershell
+cd backend
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env      # adapter PostgreSQL (base, utilisateur, port)
+python manage.py migrate
+python manage.py seed_demo  # comptes, produits, stocks, commandes et livraisons de démo
+python manage.py runserver 8001
+```
+
+- Santé de l'API : <http://127.0.0.1:8001/api/health/>
+- Administration : <http://127.0.0.1:8001/admin/>
+
+### 2. Interface React
+
+Dans un second terminal, à la racine :
 
 ```bash
 npm install
 npm run dev
 ```
 
-Ouvrir <http://localhost:5173>.
+Ouvrir <http://localhost:5173>. Vite proxifie `/api` vers `http://127.0.0.1:8001`.
+
+### Mode démo sans backend
+
+```bash
+copy .env.example .env
+# mettre VITE_MSW=true dans .env
+npm install
+npm run dev
+```
+
+Le faux serveur répond alors à tous les appels `/api` avec les données de `src/mocks/`.
 
 ## Scripts
 
@@ -38,6 +70,18 @@ Ouvrir <http://localhost:5173>.
 | `npm run preview` | Prévisualisation du build |
 | `npm run typecheck` | Vérification TypeScript seule |
 | `npm test` | Tests unitaires (Vitest) |
+
+## Tests
+
+```bash
+npm run typecheck   # TypeScript
+npm test            # 59 tests Vitest
+npm run build       # build de production
+
+cd backend
+python manage.py test                     # tests Django (16)
+python manage.py makemigrations --check   # aucune migration manquante
+```
 
 ## Backend
 
@@ -50,14 +94,15 @@ py -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env      # renseigner les paramètres PostgreSQL
 python manage.py migrate
+python manage.py seed_demo  # jeu de données de démonstration (idempotent)
 python manage.py runserver 8001
 ```
 
 - Santé de l'API : <http://127.0.0.1:8001/api/health/>
 - Administration : <http://127.0.0.1:8001/admin/>
-- Détail des routes et des règles métier : [`backend/README.md`](backend/README.md)
+- Détail des routes, permissions et règles métier : [`backend/README.md`](backend/README.md)
 
-Le frontend continue de fonctionner sur son faux serveur MSW tant que l'intégration avec cette API n'est pas activée (voir `src/main.tsx`).
+Le frontend appelle cette API par défaut, via le proxy Vite `/api` → `http://127.0.0.1:8001`. Pour revenir à une démo sans backend, définir `VITE_MSW=true` dans `.env` (voir `src/main.tsx`).
 
 ## Comptes de démonstration
 

@@ -33,7 +33,7 @@ class LivraisonViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True,methods=["post"])
     def retourner(self,request,pk=None):
         l=self.get_object()
-        if request.user.role not in ("ADMINISTRATEUR","LIVREUR","MAGASINIER"): raise PermissionDenied()
+        if request.user.role not in ("ADMINISTRATEUR","LIVREUR"): raise PermissionDenied()
         if request.user.role=="LIVREUR" and l.livreur_id!=request.user.id: raise PermissionDenied()
         if l.statut not in ("EN_ATTENTE","EN_COURS"): raise ValidationError("Cette livraison est déjà clôturée.")
         motif=(request.data.get("remarques") or "").strip()

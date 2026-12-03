@@ -29,11 +29,29 @@ window.addEventListener(EVENEMENT_SESSION_EXPIREE, () => {
   void router.invalidate();
 });
 
+async function desactiverFauxServeur() {
+  if (!("serviceWorker" in navigator)) return;
+  try {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(
+      registrations
+        .filter((registration) => registration.active?.scriptURL.includes("mockServiceWorker.js"))
+        .map((registration) => registration.unregister()),
+    );
+  } catch {
+    // Le nettoyage du service worker ne doit jamais empêcher l'application de démarrer.
+  }
+}
+
 async function demarrer() {
-  // Pas de back pour l'instant : le faux serveur (MSW) répond à toutes les requêtes /api.
-  // Chargé à part, il pourra être retiré sans toucher au reste du code.
-  const { demarrerFauxServeur } = await import("./mocks/navigateur");
-  await demarrerFauxServeur();
+  // Par défaut, le frontend parle à l'API Django (proxy Vite /api → 127.0.0.1:8001).
+  // `VITE_MSW=true` réactive le faux serveur pour une démo sans backend.
+  if (import.meta.env.VITE_MSW === "true") {
+    const { demarrerFauxServeur } = await import("./mocks/navigateur");
+    await demarrerFauxServeur();
+  } else {
+    await desactiverFauxServeur();
+  }
 
   const root = document.getElementById("root");
   if (!root) throw new Error("Élément #root introuvable");

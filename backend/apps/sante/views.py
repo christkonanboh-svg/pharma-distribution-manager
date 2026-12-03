@@ -13,12 +13,12 @@ class ReferentielViewSet(viewsets.ModelViewSet):
     http_method_names=["get","post","patch","head","options"]
     def get_permissions(self):
         if self.request.method in ("POST","PATCH","PUT","DELETE"):
-            allowed=("ADMINISTRATEUR","RESPONSABLE_COMMERCIAL","MAGASINIER","PHARMACIEN")
+            allowed=("ADMINISTRATEUR","MAGASINIER","PHARMACIEN")
             if self.basename=="fournisseur": allowed=("ADMINISTRATEUR","MAGASINIER","PHARMACIEN")
             if self.basename=="client": allowed=("ADMINISTRATEUR","RESPONSABLE_COMMERCIAL")
             from rest_framework.permissions import BasePermission
             class WriteRole(BasePermission):
-                def has_permission(_,req,view): return req.user.role in allowed
+                def has_permission(_,req,view): return bool(req.user and req.user.is_authenticated and req.user.role in allowed)
             return [WriteRole()]
         return super().get_permissions()
     def filter_actif(self,qs):
@@ -44,6 +44,11 @@ class FournisseurViewSet(ReferentielViewSet):
             serializer.save(code=f"FOU-{n:03d}")
 class ClientViewSet(ReferentielViewSet):
     queryset=Client.objects.all(); serializer_class=ClientSerializer; search_fields=["code","nom","contact","email","telephone"]; ordering_fields=["nom","code"]
-    def get_queryset(self): return self.filter_actif(super().get_queryset())
+    def get_queryset(self):
+        qs=self.filter_actif(super().get_queryset())
+        s=self.request.query_params.get("search"); t=self.request.query_params.get("type")
+        if s: qs=qs.filter(Q(nom__icontains=s)|Q(code__icontains=s)|Q(contact__icontains=s)|Q(adresse__icontains=s))
+        if t: qs=qs.filter(type__iexact=t)
+        return qs
     def perform_create(self,serializer):
         with transaction.atomic(): serializer.save(code=f"CLI-{Client.objects.count()+1:03d}")

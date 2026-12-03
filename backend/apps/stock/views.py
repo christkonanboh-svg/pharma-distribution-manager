@@ -27,7 +27,7 @@ class LotViewSet(viewsets.ReadOnlyModelViewSet):
     def changer_statut(self,request,pk=None):
         lot=self.get_object(); statut=request.data.get("statut"); motif=(request.data.get("motif") or "").strip()
         if statut not in ("QUARANTAINE","DISPONIBLE","RETIRE") or not motif: raise ValidationError({"detail":"Statut ou motif invalide."})
-        if request.user.role not in ("ADMINISTRATEUR","PHARMACIEN","MAGASINIER"): raise PermissionDenied()
+        if request.user.role not in ("PHARMACIEN","MAGASINIER"): raise PermissionDenied()
         if statut=="DISPONIBLE" and lot.date_peremption<timezone.localdate(): raise ValidationError({"statut":"Un lot périmé ne peut pas redevenir disponible."})
         with transaction.atomic():
             lot=Lot.objects.select_for_update().get(pk=lot.pk)
@@ -41,7 +41,7 @@ class LotViewSet(viewsets.ReadOnlyModelViewSet):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def receptionner(request):
-    if request.user.role not in ("ADMINISTRATEUR","MAGASINIER","PHARMACIEN"): raise PermissionDenied()
+    if request.user.role not in ("MAGASINIER","PHARMACIEN"): raise PermissionDenied()
     d=request.data
     required=("produit","fournisseur","numero_lot","date_peremption","quantite_recue")
     for k in required:
@@ -69,7 +69,7 @@ def receptionner(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def inventaire(request):
-    if request.user.role not in ("ADMINISTRATEUR","MAGASINIER","PHARMACIEN"): raise PermissionDenied()
+    if request.user.role not in ("MAGASINIER","PHARMACIEN"): raise PermissionDenied()
     lignes=request.data.get("lignes")
     if not isinstance(lignes,list) or not lignes: raise ValidationError({"lignes":["Au moins une ligne est obligatoire."]})
     with transaction.atomic():
