@@ -88,7 +88,7 @@ La commande est **idempotente** : elle peut être rejouée sans dupliquer les do
 
 ## Contrats API
 
-Toutes les routes métier sont sous `/api`, sans slash terminal. Authentification : `Authorization: Token <jeton>`. Les listes utilisent la pagination `{count,next,previous,results}`. Les UUID sont des chaînes et les champs JSON sont en `snake_case`.
+Toutes les routes métier sont sous `/api`, sans slash terminal. La racine `/` renvoie un simple annuaire JSON (`/api/`, `/api/health/`, `/admin/`). Authentification : `Authorization: Token <jeton>`. Les listes utilisent la pagination `{count,next,previous,results}`. Les UUID sont des chaînes et les champs JSON sont en `snake_case`.
 
 **Pagination** : `page` (défaut `1`) et `page_size` (défaut `200`, maximum `1000`). La taille par défaut élevée évite d'imposer une UI de pagination au frontend ; les écrans qui en ont besoin demandent une taille explicite (`/lots?page_size=6`).
 
@@ -136,7 +136,7 @@ python manage.py test
 python manage.py makemigrations --check   # doit répondre « No changes detected »
 ```
 
-Les 16 tests couvrent l'authentification, les référentiels, les permissions, les règles FEFO, les lots périmés, les lots en quarantaine, le cycle de réservation de commande et le portail client.
+Les 17 tests couvrent l'authentification, les référentiels, les permissions, les règles FEFO, les lots périmés, les lots en quarantaine, le cycle de réservation de commande et le portail client.
 
 ## Notes de livraison
 

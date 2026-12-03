@@ -79,7 +79,7 @@ npm test            # 59 tests Vitest
 npm run build       # build de production
 
 cd backend
-python manage.py test                     # tests Django (16)
+python manage.py test                     # tests Django (17)
 python manage.py makemigrations --check   # aucune migration manquante
 ```
 

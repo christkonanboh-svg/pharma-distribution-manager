@@ -10,7 +10,7 @@ from apps.logistique.views import LivraisonViewSet,TourneeViewSet,livreurs
 from apps.qualite.views import AlerteViewSet,RappelViewSet,fiche_tracabilite,export_tracabilite_csv,tracabilite_client
 from apps.tableau_de_bord.views import tableau_de_bord
 from apps.tableau_de_bord.reports import rapport_ventes,rapport_pertes
-from apps.common.views import health
+from apps.common.views import accueil, health
 router=DefaultRouter(trailing_slash=False)
 router.register("utilisateurs",UtilisateurViewSet,basename="utilisateur")
 router.register("produits",ProduitViewSet,basename="produit")
@@ -23,6 +23,7 @@ router.register("tournees",TourneeViewSet,basename="tournee")
 router.register("alertes",AlerteViewSet,basename="alerte")
 router.register("rappels",RappelViewSet,basename="rappel")
 urlpatterns=[
+ path("",accueil),
  path("admin/",admin.site.urls),path("api/health/",health),
  path("api/auth/connexion",connexion),path("api/auth/moi",moi),path("api/auth/deconnexion",deconnexion),
  path("api/commandes/disponibilite",disponibilite),path("api/receptions",receptionner),path("api/inventaires",inventaire),path("api/livreurs",livreurs),
